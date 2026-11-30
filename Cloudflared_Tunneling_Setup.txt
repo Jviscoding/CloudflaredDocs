@@ -1,0 +1,398 @@
+# Cloudflare Zero Trust Tunnel – Setup & CMD Guide
+
+## 1. What is Cloudflare Tunnel?
+
+Cloudflare Tunnel (`cloudflared`) creates a secure connection between your local machine/server and Cloudflare's network.
+
+It allows you to expose locally hosted applications to the internet without:
+- Port forwarding on your router.
+- Exposing your public IP address directly.
+- Opening inbound firewall ports.
+- Purchasing a separate public IP address.
+
+**Example:**
+
+| Local application | Public hostname |
+|---|---|
+| `http://localhost:5173` | `https://app.example.com` |
+| `http://localhost:8000` | `https://api.example.com` |
+| `http://localhost:3000` | `https://dashboard.example.com` |
+
+Cloudflare Tunnel can also be protected using Zero Trust Access policies to restrict who can access your applications.
+
+---
+
+## 2. Prerequisites
+
+Before setting up a tunnel, prepare the following:
+
+1. A Cloudflare account.
+2. A domain name added to Cloudflare.
+3. A Windows machine or server.
+4. A locally running application.
+5. Internet connectivity.
+
+**Important:** A domain is required for publishing an application through a custom hostname.
+
+---
+
+## 3. Installing Cloudflared on Windows
+
+There are two ways to install `cloudflared`.
+
+### Method A: Download the executable manually
+
+1. Visit the official Cloudflare downloads page:
+
+   https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/
+
+2. Download the Windows 64-bit executable or MSI installer.
+
+3. If downloading the executable, rename it to:
+
+   `cloudflared.exe`
+
+4. Place it inside a directory, for example:
+
+   `C:\Cloudflared\`
+
+5. Open CMD as Administrator.
+
+6. Navigate to the installation directory:
+
+   ```cmd
+   cd /d C:\Cloudflared
+   ```
+
+7. Verify the installation:
+
+   ```cmd
+   cloudflared.exe --version
+   ```
+
+### Method B: Install using the MSI installer
+
+1. Download the Windows 64-bit MSI installer from Cloudflare.
+2. Run the installer.
+3. Complete the installation wizard.
+4. Open a new CMD window.
+5. Verify the installation:
+
+   ```cmd
+   cloudflared --version
+   ```
+
+**Note:** The executable method requires you to specify its directory unless you add it to your Windows PATH environment variable.
+
+---
+
+## 4. Setting Up Cloudflare Zero Trust
+
+### Step 1 – Access the Zero Trust Dashboard
+
+1. Log in to your Cloudflare account.
+2. Open the Zero Trust dashboard.
+3. Navigate to:
+
+   **Networks → Tunnels**
+
+4. Select **Create a tunnel**.
+5. Choose Cloudflared.
+6. Give your tunnel a name.
+
+Example:
+
+`my-development-server`
+
+### Step 2 – Configure the Connector
+
+1. Select Windows as your operating system.
+2. Choose the appropriate architecture.
+3. Cloudflare will display an installation command containing your tunnel token.
+
+Example:
+
+```cmd
+cloudflared.exe service install YOUR_TUNNEL_TOKEN
+```
+
+Copy the actual command provided by Cloudflare.
+
+### Step 3 – Install the Tunnel as a Windows Service
+
+Open CMD as Administrator.
+
+Navigate to your Cloudflared directory if necessary:
+
+```cmd
+cd /d C:\Cloudflared
+```
+
+Execute:
+
+```cmd
+cloudflared.exe service install YOUR_TUNNEL_TOKEN
+```
+
+This registers Cloudflared as a Windows service.
+
+Once installed, Cloudflared can automatically start when Windows boots.
+
+**Important:** Treat the tunnel token as a secret. Anyone possessing it can run a connector for your tunnel.
+
+### Step 4 – Verify the Tunnel
+
+Check whether the service is running:
+
+```cmd
+sc query cloudflared
+```
+
+You should see:
+
+`STATE : 4 RUNNING`
+
+You can also check the connection through the Cloudflare Zero Trust dashboard.
+
+The tunnel should eventually display:
+
+`HEALTHY`
+
+---
+
+## 5. Configuring a Public Hostname
+
+After successfully connecting your tunnel:
+
+1. Return to Cloudflare Zero Trust.
+2. Navigate to Networks → Tunnels.
+3. Select your tunnel.
+4. Open the Routes tab.
+5. Select Add route.
+6. Choose Published application.
+
+Configure the following:
+
+| Setting | Example |
+|---|---|
+| Subdomain | app |
+| Domain | example.com |
+| Type | HTTP |
+| URL | localhost:5173 |
+
+The resulting hostname will be:
+
+`https://app.example.com`
+
+### Example: Exposing a Local Development Server
+
+For a React/Vite application:
+
+```cmd
+npm run dev
+```
+
+Assuming the application runs on:
+
+`http://localhost:5173`
+
+Set the tunnel service URL to:
+
+`http://localhost:5173`
+
+Cloudflare will forward incoming requests to your local application.
+
+**Security reminder:** Publishing an application makes it reachable from the internet. Configure a Cloudflare Access application and appropriate policies if authentication or restricted access is required.
+
+---
+
+## 6. Important CMD Commands
+
+These are the commands worth remembering.
+
+### Check Installation
+
+```cmd
+cloudflared --version
+```
+
+### Check Executable Location
+
+```cmd
+where cloudflared
+```
+
+### Check Service Status
+
+```cmd
+sc query cloudflared
+```
+
+### Start Cloudflared Service
+
+```cmd
+sc start cloudflared
+```
+
+### Stop Cloudflared Service
+
+```cmd
+sc stop cloudflared
+```
+
+### Restart Cloudflared Service
+
+```cmd
+sc stop cloudflared
+sc start cloudflared
+```
+
+### Install Cloudflared Service
+
+```cmd
+cloudflared.exe service install YOUR_TUNNEL_TOKEN
+```
+
+### Uninstall Cloudflared Service
+
+```cmd
+cloudflared.exe service uninstall
+```
+
+Run service installation and uninstallation commands from an elevated CMD window.
+
+---
+
+## 7. How to Completely Uninstall Cloudflared
+
+If you want to remove Cloudflare Tunnel from your Windows machine, follow these steps.
+
+### Step 1 – Stop the Service
+
+Open CMD as Administrator.
+
+```cmd
+sc stop cloudflared
+```
+
+### Step 2 – Uninstall the Windows Service
+
+Execute:
+
+```cmd
+cloudflared.exe service uninstall
+```
+
+This removes the Cloudflared Windows service registration.
+
+### Step 3 – Verify Service Removal
+
+```cmd
+sc query cloudflared
+```
+
+If the service has been successfully removed, Windows should report that the specified service does not exist.
+
+### Step 4 – Remove the Executable
+
+If you manually installed the executable, delete its installation directory.
+
+Example:
+
+```cmd
+rmdir /s /q C:\Cloudflared
+```
+
+If you installed using MSI, uninstall it through:
+
+**Settings → Apps → Installed Apps → Cloudflared → Uninstall**
+
+### Step 5 – Remove Remaining Configuration Files (Optional)
+
+Cloudflared may store configuration and authentication files in:
+
+```cmd
+%USERPROFILE%\.cloudflared
+```
+
+To inspect the directory:
+
+```cmd
+dir "%USERPROFILE%\.cloudflared"
+```
+
+If you no longer need its credentials or configurations, remove the directory:
+
+```cmd
+rmdir /s /q "%USERPROFILE%\.cloudflared"
+```
+
+Only do this if you intend to remove all locally stored Cloudflared configuration and credentials.
+
+### Step 6 – Remove the Tunnel from Cloudflare (Optional)
+
+Uninstalling Cloudflared from Windows does NOT automatically delete the tunnel from your Cloudflare account.
+
+To remove the tunnel itself:
+
+1. Open the Cloudflare Zero Trust dashboard.
+2. Navigate to Networks → Tunnels.
+3. Select the tunnel.
+4. Delete the tunnel if it is no longer needed.
+
+Also remove any associated published application routes or Access configurations that you no longer need.
+
+---
+
+## 8. Troubleshooting
+
+| Problem | Possible solution |
+|---|---|
+| `cloudflared is not recognized` | Check installation or add its directory to PATH. |
+| `Access is denied` | Run CMD as Administrator. |
+| `Service already installed` | Uninstall the existing service before reinstalling. |
+| Tunnel shows DOWN | Check internet connectivity and service status. |
+| Website cannot be accessed | Verify that your local application is running. |
+| HTTP 502 Bad Gateway | Check whether the configured localhost service is accessible. |
+| Invalid tunnel token | Generate or retrieve the correct token from the dashboard. |
+| Port conflict | Verify that the application is listening on the configured port. |
+
+---
+
+## 9. Quick Reference – Most Important Commands
+
+| Purpose | CMD Command |
+|---|---|
+| Check version | `cloudflared --version` |
+| Find executable | `where cloudflared` |
+| Check service | `sc query cloudflared` |
+| Start service | `sc start cloudflared` |
+| Stop service | `sc stop cloudflared` |
+| Install service | `cloudflared.exe service install YOUR_TOKEN` |
+| Uninstall service | `cloudflared.exe service uninstall` |
+| Delete installation folder | `rmdir /s /q C:\Cloudflared` |
+| Inspect configuration | `dir "%USERPROFILE%\.cloudflared"` |
+| Delete configuration | `rmdir /s /q "%USERPROFILE%\.cloudflared"` |
+
+---
+
+## 10. Important Things to Remember
+
+- `cloudflared` is the actual tunnel connector installed on your machine.
+- A Cloudflare Tunnel connects your local server to Cloudflare.
+- A published hostname maps a public domain to your local application.
+- Installing Cloudflared as a Windows service allows it to run in the background.
+- Stopping the service temporarily disconnects the tunnel.
+- Uninstalling the service does not delete the tunnel from your Cloudflare account.
+- Deleting the executable does not necessarily remove its configuration files.
+- Deleting the local service does not automatically delete DNS records or Access policies.
+- Windows installations of Cloudflared do not automatically update; keep the executable updated.
+
+**Recommended workflow:**
+
+Install Cloudflared → Create Tunnel → Install as Service → Configure Published Application → Configure Access Policies → Verify Tunnel Health.
+
+Official documentation:
+
+https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/
+
